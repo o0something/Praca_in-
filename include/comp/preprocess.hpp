@@ -1,0 +1,5 @@
+/*
+ADD fast version of alghoritm 
+
+preprocsecing other componets of stylizer
+*/
