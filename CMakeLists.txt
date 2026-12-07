@@ -3,6 +3,9 @@ project(Praca_Inż LANGUAGES C CXX)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_STANDARD 17)
 
+set(IMGUI_DIR ${CMAKE_SOURCE_DIR}/external/imgui)
+set(IGFD_DIR ${CMAKE_SOURCE_DIR}/external/ImGuiFileDialog)
+
 find_package(PkgConfig REQUIRED)
 find_package(OpenGL REQUIRED)
 find_package(GLEW REQUIRED)
@@ -22,6 +25,24 @@ include_directories(
         ${ASSIMP_INCLUDE_DIRS}
         include
 )
+
+add_library(imgui STATIC
+    ${IMGUI_DIR}/imgui.cpp
+    ${IMGUI_DIR}/imgui_draw.cpp
+    ${IMGUI_DIR}/imgui_widgets.cpp
+    ${IMGUI_DIR}/imgui_tables.cpp
+    ${IMGUI_DIR}/imgui_demo.cpp
+    ${IMGUI_DIR}/backends/imgui_impl_glfw.cpp
+    ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp
+    ${IGFD_DIR}/ImGuiFileDialog.cpp
+)
+
+target_include_directories(imgui PUBLIC 
+    ${IMGUI_DIR}
+    ${IMGUI_DIR}/backends
+    ${IGFD_DIR}
+    )
+target_link_libraries(imgui PUBLIC glfw OpenGL::GL)
 
 add_executable(main 
     src/app/main.cpp
@@ -52,5 +73,6 @@ target_link_libraries(main
     pthread
     Eigen3::Eigen
     Boost::program_options
+    imgui
 )
 

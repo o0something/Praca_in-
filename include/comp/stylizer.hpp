@@ -11,13 +11,13 @@ class Stylizer{
   void pre_process(int m);
   Stylizer(const matrixXd& V_in, const matrixXi& F_in);
 
-  void stylize(double lambda_param, int max_iters = 100);
+  void stylize(float lambda_param, int max_iters = 100);
 
   matrixXd getDeformedVertices() const;
   void updateModel(Model &m);
   void rotateInitialOrientation(const matrix3d& rotation);
   double get_change();
-  double doSingleIteration(double lambda);
+  double doSingleIteration(float lambda);
 
 
   private:
@@ -57,7 +57,7 @@ class Stylizer{
   void precompute();
   
   // ADMM do znalezienia optymalnych rotacji R
-  void localStep(double lambda_param);
+  void localStep(float lambda_param);
   
   // Rozwiązanie układu liniowego L * V_def = B(R)
   void globalStep();

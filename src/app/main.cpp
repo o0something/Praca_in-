@@ -1,5 +1,7 @@
 #include "app.hpp"
 #include "comp/stylizer.hpp"
+#include "core/types.hpp"
+#include "imgui_internal.h"
 #include "render/camera.hpp"
 #include "render/shader.hpp"
 #include <iostream>
@@ -12,7 +14,10 @@
 #include <igl/remove_duplicate_vertices.h>
 #include <igl/remove_unreferenced.h>
 #include <igl/writeOBJ.h>
-
+#include "imgui.h"
+#include "imgui_impl_glfw.h"
+#include "imgui_impl_opengl3.h"
+#include "ImGuiFileDialog.h"
 
 namespace po = boost::program_options;
 Camera *camera = nullptr;
@@ -25,7 +30,7 @@ int main(int argc, char **argv) {
       "Ścieżka do pliku wejściowego (.obj)")(
       "output,o", po::value<std::string>()->default_value("stylized_model.obj"),
       "Ścieżka do zapisu pliku wyjściowego (.obj)")(
-      "lambda,l", po::value<double>()->default_value(0.6),
+      "lambda,l", po::value<float>()->default_value(0.6),
       "Parametr lambda (siła sześcienności)")(
       "rotX,x", po::value<double>()->default_value(0.0),
       "Początkowa rotacja wokół osi X (w stopniach)")(
@@ -52,7 +57,7 @@ int main(int argc, char **argv) {
 
   std::string path = vm["input"].as<std::string>();
   std::string output_path = vm["output"].as<std::string>();
-  double lambda_param = vm["lambda"].as<double>();
+  float lambda_param = vm["lambda"].as<float>();
 
   double rotX_deg = vm["rotX"].as<double>();
   double rotY_deg = vm["rotY"].as<double>();
@@ -90,29 +95,41 @@ int main(int argc, char **argv) {
     return -1;
   }
 	
-  camera = new Camera(glm::vec3(0.0f, 0.0f, 3.0f), WIDTH, HEIGHT);
+  auto cameraOwner =
+      std::make_unique<Camera>(glm::vec3(0.0f, 0.0f, 3.0f), WIDTH, HEIGHT);
+  camera = cameraOwner.get();
   GLuint shader = LoadShaders(PROJECT_ROOT_DIR "shaders/v.glsl",
 		PROJECT_ROOT_DIR "shaders/f.glsl");
 	set_callbacks(window);
 
-  Model model = Model(path);
+  std::unique_ptr<Model> model;
 
-  glEnable(GL_DEPTH_TEST);
-  glm::vec3 center = model.GetCenterPoint();
-  float diagonal = model.GetDiagonalLength();
-  camera->fitToModel(center, diagonal);
-  glDisable(GL_CULL_FACE);
+  // glEnable(GL_DEPTH_TEST);
+  // glm::vec3 center = model.GetCenterPoint();
+  // float diagonal = model.GetDiagonalLength();
+  // camera->fitToModel(center, diagonal);
+  // glDisable(GL_CULL_FACE);
 
-  // Scal WSZYSTKIE meshe modelu w jedną macierz V i F
-  Eigen::MatrixXd V_in = model.to_eigenV();
-  Eigen::MatrixXi F_in = model.to_eigenF();
+  // imgui inicjalizacja
+  IMGUI_CHECKVERSION();
+  ImGui::CreateContext();
+  ImGuiIO& io = ImGui::GetIO();
+  io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+  ImGui::StyleColorsDark();
+
+  ImGui_ImplGlfw_InitForOpenGL(window, true);
+  ImGui_ImplOpenGL3_Init("#version 330");
+
+  // // Scal WSZYSTKIE meshe modelu w jedną macierz V i F
+  // Eigen::MatrixXd V_in = model.to_eigenV();
+  // Eigen::MatrixXi F_in = model.to_eigenF();
 
   Eigen::MatrixXd V_clean;
   Eigen::MatrixXi F_clean;
   Eigen::VectorXi SVI, SVJ;
 
   // Epsilon 1e-4 żeby dobrze zespawać szwy tekstur
-  igl::remove_duplicate_vertices(V_in, F_in, 0.0, V_clean, SVI, SVJ, F_clean);
+  // igl::remove_duplicate_vertices(V_in, F_in, 0.0, V_clean, SVI, SVJ, F_clean);
 
   double rotX_rad = glm::radians(rotX_deg);
   double rotY_rad = glm::radians(rotY_deg);
@@ -122,17 +139,8 @@ int main(int argc, char **argv) {
   Eigen::AngleAxisd pitchAngle(rotY_rad, Eigen::Vector3d::UnitY());
   Eigen::AngleAxisd yawAngle(rotZ_rad, Eigen::Vector3d::UnitZ());
 
-  // Eigen::Quaterniond q = yawAngle * pitchAngle * rollAngle;
-  // Eigen::Matrix3d R_init = q.matrix();
-
-  Stylizer stylizer(V_clean, F_clean);
-
-  // cubic_style.rotateInitialOrientation(R_init);
-  // cubic_style.stylize(lambda_param, 60);
-  // Eigen::MatrixXd V_def = cubic_style.getDeformedVertices();
-
-  // Eigen::MatrixXd N_def;
-  // igl::per_vertex_normals(V_def, F_clean, N_def);
+  // Stylizer stylizer(V_clean, F_clean);
+  std::unique_ptr<Stylizer> stylizer;
 
   int current_iter = 0;
   int max_iters = 60;
@@ -147,22 +155,76 @@ int main(int argc, char **argv) {
     glfwGetFramebufferSize(window, &screenWidth, &screenHeight);
     resize_viewport(screenWidth, screenHeight);
     processInput(window);
+    
+    glfwPollEvents();
+    
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+    
+    ImGui::Begin("Moje okno");
+    ImGui::Text("Hello ImGui!");
+    ImGui::SliderFloat("Lambda", &lambda_param, 0.0f, 1.0f);
+    // BUTTONS
+    static int start_btt_clicked =0;
+    if (ImGui::Button("Start", ImVec2(60, 40)))  start_btt_clicked++;
 
+    static int reset_btt=0;
+    if (ImGui::Button("Reset", ImVec2(60, 40))) { reset_btt++;}
+
+    auto openDlg = [] {
+      IGFD::FileDialogConfig cfg;
+      cfg.path = ".";
+      ImGuiFileDialog::Instance()->openDialog("OpenFile", "Open file", ".obj", cfg);
+    };
+
+    if (ImGui::BeginMainMenuBar()) {
+      if (ImGui::BeginMenu("File")) {
+        if (ImGui::MenuItem("Open file", "Ctrl+O")) openDlg();
+        ImGui::EndMenu();
+      }
+      ImGui::EndMainMenuBar();
+    }
+    if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_O)) openDlg();
+
+    if (ImGuiFileDialog::Instance()->display("OpenFile")) {
+      if (ImGuiFileDialog::Instance()->isOk()) {
+        path = ImGuiFileDialog::Instance()->getFilePathName();
+      
+        model = load_model_to_app(path, &V_clean, &F_clean, &SVJ);
+        stylizer = std::make_unique<Stylizer>(V_clean, F_clean);
+        current_iter =0;
+        start_btt_clicked =0;
+        
+        ImGuiFileDialog::Instance()->close();
+      }
+    }
+    ImGui::End();
+    
+    // ImGui::ShowDemoWindow(); 
+    if (reset_btt){
+      model = load_model_to_app(path, &V_clean, &F_clean, &SVJ);
+      stylizer = std::make_unique<Stylizer>(V_clean, F_clean);
+      current_iter = 0;
+      start_btt_clicked =0;
+      reset_btt=0;
+    }
+    
     // itercyjne wyświetlanie modelu
     bool space_is_pressed = glfwGetKey(window, GLFW_KEY_N) == GLFW_PRESS;
-    if (space_is_pressed && !space_was_pressed && current_iter < max_iters) {
-			double change = stylizer.doSingleIteration(lambda_param);
+    if (start_btt_clicked && space_is_pressed && !space_was_pressed && current_iter < max_iters  && model!=nullptr) {
+			double change = stylizer -> doSingleIteration(lambda_param);
       current_iter++;
       std::cout << "Iteracja: " << current_iter << "/" << max_iters
                 << " | Zmiana: " << change << "\n";
-      Eigen::MatrixXd V_def = stylizer.getDeformedVertices();
+      Eigen::MatrixXd V_def = stylizer->getDeformedVertices();
       Eigen::MatrixXd N_def;
 
       igl::per_vertex_normals(V_def, F_clean, N_def);
 
       // Zaktualizuj model
       int v_idx = 0;
-      for (Mesh &mesh : model.meshes) {
+      for (Mesh &mesh : model->meshes) {
         for (Vertex &vertex : mesh.vertices) {
           int new_idx = SVJ(v_idx);
 
@@ -176,7 +238,7 @@ int main(int argc, char **argv) {
           v_idx++;
         }
       }
-      model.updateBuffors();
+      model->updateBuffors();
       if (change < 1e-4 && current_iter >25) {
         std::cout << "Zbieżność osiągnięta, koniec algorytmu.\n";
         current_iter = max_iters;
@@ -184,40 +246,54 @@ int main(int argc, char **argv) {
 
     }
     space_was_pressed = space_is_pressed;
-
+    
     glClearColor(0.5f, 0.7f, 1.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
+    
     glm::mat4 view = camera->getViewMatrix();
     glm::mat4 projection = camera->getProjection();
-
+    
     glUseProgram(shader);
     glUniformMatrix4fv(glGetUniformLocation(shader, "projection"), 1, GL_FALSE,
-                       glm::value_ptr(projection));
+    glm::value_ptr(projection));
     glUniformMatrix4fv(glGetUniformLocation(shader, "view"), 1, GL_FALSE,
-                       glm::value_ptr(view));
+    glm::value_ptr(view));
     glUniform3fv(glGetUniformLocation(shader, "viewPos"), 1,
-                 glm::value_ptr(camera->position));
+    glm::value_ptr(camera->position));
     // Model
     glm::mat4 modelMatrix = glm::mat4(1.0f);
-
+    
     glUniformMatrix4fv(glGetUniformLocation(shader, "model"), 1, GL_FALSE,
-                       glm::value_ptr(modelMatrix));
+    glm::value_ptr(modelMatrix));
+    
+    if (model) model->Draw(shader);
+    
 
-    model.Draw(shader);
+    ImGui::Render();
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
     glfwSwapBuffers(window);
-    glfwPollEvents();
   }
-  Eigen::MatrixXd V_def = stylizer.getDeformedVertices();
 
-  bool success = igl::writeOBJ(output_path, V_def, F_clean);
+  Eigen::MatrixXd V_def;
+  if (stylizer) V_def = stylizer->getDeformedVertices();
+
+  bool success =false;
+  if (stylizer) success = igl::writeOBJ(output_path, V_def, F_clean);
   if (success) {
     std::cout << "Pomyślnie zapisano plik: " << output_path << "\n";
   } else {
     std::cerr << "Błąd podczas zapisu pliku: " << output_path << "\n";
   }
+
+  stylizer.reset();
+  model.reset();
+  camera = nullptr;
+  cameraOwner.reset();
+ 
+  ImGui_ImplOpenGL3_Shutdown();
+  ImGui_ImplGlfw_Shutdown();
+  ImGui::DestroyContext();
   glfwTerminate();
-  delete camera;
   return 0;
 }

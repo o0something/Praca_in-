@@ -1,5 +1,8 @@
 #include "app.hpp"
+#include "comp/stylizer.hpp"
+#include "core/types.hpp"
 #include "render/camera.hpp"
+#include <igl/remove_duplicate_vertices.h>
 
 App app;
 extern Camera* camera;
@@ -113,4 +116,22 @@ void resize_viewport(int width, int height) {
   // Camera *camera = app.camera;
   camera->aspectRatio = w_aspect;
   camera->updateProjection();
+}
+
+std::unique_ptr<Model> load_model_to_app(std::string path, Eigen::MatrixXd* V,
+                                         Eigen::MatrixXi* F, Eigen::VectorXi* SVJ){
+  Eigen::VectorXi SVI;
+
+  // Epsilon 1e-4 żeby dobrze zespawać szwy tekstur
+  auto model =std::make_unique<Model>(Model(path));
+  glEnable(GL_DEPTH_TEST);
+  glm::vec3 center = model->GetCenterPoint();
+  float diagonal = model->GetDiagonalLength();
+  camera->fitToModel(center, diagonal);
+  glDisable(GL_CULL_FACE);
+
+  Eigen::MatrixXd V_in = model->to_eigenV();
+  Eigen::MatrixXi F_in = model->to_eigenF();
+  igl::remove_duplicate_vertices(V_in, F_in, 0.0, *V, SVI, *SVJ, *F);
+  return model;
 }

@@ -1,4 +1,5 @@
 #pragma once
+#include "comp/stylizer.hpp"
 #include "render/camera.hpp"
 #include <GLFW/glfw3.h>
 #include <glm/gtc/type_ptr.hpp>
@@ -34,3 +35,5 @@ void scroll_callback(GLFWwindow *window, double xoffset, double yoffset);
 void processInput(GLFWwindow *window);
 void mouse_button_callback(GLFWwindow *window, int button, int action,int mods);
 void resize_viewport(int width, int height);
+
+std::unique_ptr<Model> load_model_to_app(std::string path, Eigen::MatrixXd* V, Eigen::MatrixXi* F, Eigen::VectorXi* SVJ);

@@ -133,7 +133,8 @@ void Mesh::Draw(GLuint &shaderID) {
 
 // ----MODEL----
 void Model::Draw(GLuint &shaderID) {
-  for (int i = 0; i < meshes.size(); i++) {
+  size_t s = meshes.size();
+  for (size_t i = 0; i <s; i++) {
     meshes[i].Draw(shaderID);
   }
 }

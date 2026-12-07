@@ -22,8 +22,7 @@ public:
   float yaw;            
   float pitch;
   
-  glm::mat4 view = glm::lookAt(position, position + front, up);
-
+  
   float movementSpeed;
   float mouseSensitivity;
   float zoomSensitivity;
@@ -34,15 +33,16 @@ public:
   
   glm::mat4 getViewMatrix();
   glm::mat4 getProjection();
-
+  
   void fitToModel(glm::vec3 center, float diagonalLength);
   
   void processKeyboard( CameraMovement direction,float deltaTime);
   void processMouseMovement(float xoffset, float yoffset, bool constrainPitch = true, bool freeLook = false);
   void processMouseScroll(float yoffset);
   void updateAspectRatio(int width, int height);
-
+  
   void updateProjection();
+  glm::mat4 view = glm::lookAt(position, position + front, up);
   private:
   void updateCameraDirections(float x_offset, float y_offset);
   void updateCameraVectors();

@@ -20,7 +20,7 @@ void Stylizer::precompute(){
   buildLocalMatrices();
 };
 
-void Stylizer::stylize(double lambda_param, int max_iters){
+void Stylizer::stylize(float lambda_param, int max_iters){
   matrixXd V_prev = V;
   if (lambda_param == 0) {
     return;
@@ -167,7 +167,7 @@ void Stylizer::update(int i, matrix3d& R_i, vector3d& z_old){
   }
 };
   
-void Stylizer::localStep(double lambda_param){
+void Stylizer::localStep(float lambda_param){
   size_t n = V.rows();
   // ON CUDA
   // A[i] - neighbours of v_i
@@ -238,7 +238,7 @@ void Stylizer::globalStep(){
   }
 };
 
-double Stylizer::doSingleIteration(double lambda_param) {
+double Stylizer::doSingleIteration(float lambda_param) {
   if (lambda_param == 0) return 0.0;
 
   Eigen::MatrixXd V_prev = V_def; 
