@@ -42,7 +42,7 @@ public:
   void updateAspectRatio(int width, int height);
   
   void updateProjection();
-  glm::mat4 view = glm::lookAt(position, position + front, up);
+  glm::mat4 view;
   private:
   void updateCameraDirections(float x_offset, float y_offset);
   void updateCameraVectors();
