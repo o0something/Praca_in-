@@ -12,16 +12,16 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/trigonometric.hpp>
 
-Camera::Camera(glm::vec3 startFocus, int width, int height)
-    : focusPoint(startFocus), 
-      up(glm::vec3(0.0f, 1.0f, 0.0f)), 
-      yaw(0.0f), 
-      pitch(0.0f), 
-      distance(5.0f),
-      front(glm::vec3(0.0f, 0.0f, -1.0f)), 
-      movementSpeed(10.0f), 
-      mouseSensitivity(0.3f), 
-      zoomSensitivity(6.0f)
+Camera::Camera(glm::vec3 startFocus, int width, int height) :
+  front(glm::vec3(0.0f, 0.0f, -1.0f)), 
+  up(glm::vec3(0.0f, 1.0f, 0.0f)),
+  focusPoint(startFocus), 
+  distance(5.0f), 
+  yaw(0.0f), 
+  pitch(0.0f), 
+  movementSpeed(10.0f), 
+  mouseSensitivity(0.3f),
+  zoomSensitivity(6.0f)
 {
     aspectRatio = (float)width / (float)height;
     fov = 45.0f;
@@ -29,7 +29,7 @@ Camera::Camera(glm::vec3 startFocus, int width, int height)
     farPlane = 200000.0f; 
     minDistance = 0.1f;
     maxDistance = 2000000.0f;
-
+    view= glm::lookAt(position, position + front, up);
     updateCameraVectors();
     updateProjection();
 }
